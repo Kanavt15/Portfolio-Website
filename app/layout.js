@@ -1,43 +1,34 @@
+import localFont from "next/font/local";
 import "./globals.css";
 
+const display = localFont({
+  src: "../public/fonts/anybody-latin.woff2",
+  variable: "--font-display",
+  weight: "100 900",
+  declarations: [{ prop: "font-stretch", value: "50% 150%" }],
+});
+const text = localFont({
+  src: "../public/fonts/hanken-grotesk-latin.woff2",
+  variable: "--font-text",
+  weight: "100 900",
+});
+
+const title = "Kanav Trivedi, AI and full-stack developer";
+const description =
+  "Final-year Computer Engineering student in Mumbai. I build AI and full-stack software that shows where its answers come from.";
+
 export const metadata = {
-  title: "Kanav Trivedi — Developer & ML Engineer",
-  description:
-    "Portfolio of Kanav Trivedi — Computer Engineering student (Honors AIML), backend developer, and machine learning engineer based in Mumbai.",
-  keywords: [
-    "Kanav Trivedi",
-    "portfolio",
-    "backend developer",
-    "machine learning",
-    "computer vision",
-    "Mumbai",
-  ],
-  openGraph: {
-    title: "Kanav Trivedi — Developer & ML Engineer",
-    description: "Portfolio of Kanav Trivedi — Developer & ML Engineer based in Mumbai.",
-    type: "website",
-  },
+  title,
+  description,
+  keywords: ["Kanav Trivedi", "portfolio", "AI engineer", "full-stack developer", "RAG", "computer vision", "Three.js", "Mumbai"],
+  openGraph: { title, description, type: "website" },
 };
+
+export const viewport = { themeColor: "#3b2d73" };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <head>
-        <link
-          rel="preload"
-          href="/fonts/outfit-latin.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/fonts/dm-sans-latin.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-      </head>
+    <html lang="en" data-fg="light" className={`${display.variable} ${text.variable}`}>
       <body>{children}</body>
     </html>
   );
