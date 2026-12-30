@@ -13,8 +13,11 @@ export default function Header() {
       stage.onFrame(() => {
         const local = stage.y - stage.tops[stage.index];
         const section = document.getElementById(stations[stage.index].id);
-        const pinned = section?.matches(".project, .job") && !stage.tall ? section.offsetHeight - stage.vh : 0;
-        ref.current.toggleAttribute("data-away", local < -30 || local > pinned + 30);
+        const pinned = section?.matches(".project, .job") ? section.offsetHeight - stage.vh : 0;
+        const tone = stage.lookAt(28).fg;
+        if (ref.current.dataset.tone !== tone) ref.current.dataset.tone = tone;
+        // On phones each section has a tab of its own up here.
+        ref.current.toggleAttribute("data-away", stage.tall ? stage.y > 30 : local < -30 || local > pinned + 30);
       }),
     [],
   );

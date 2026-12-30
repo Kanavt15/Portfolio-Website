@@ -16,7 +16,11 @@ uniform mat4 uModelB;
 uniform vec4 uScanA;           // a lit slice: axis, offset
 uniform vec4 uScanB;
 uniform vec2 uDot;             // dot size at A and B
-uniform vec2 uTurbo;           // 1 = coloured by depth, 0 = chalk and ink on coloured paper
+uniform vec4 uRamp;            // the stretch of the colormap in use, at A and B
+uniform vec4 uBy;              // colour by depth, by left-to-right (the rest is by light), at A and B
+uniform vec4 uAcross;          // left-to-right as gain and offset on x, at A and B
+uniform vec4 uTint;            // ink in the shadows, white in the highlights, at A and B
+uniform vec2 uFlag;            // colour of glowing parts at A and B; negative is white
 uniform vec4 uDepth;           // the z range that depth colour spans, at A and B
 uniform float uFace[5];        // width, length, jaw, nose, eyes
 uniform float uPixels;         // screen pixels per world unit at z = 0
@@ -25,6 +29,7 @@ uniform float uAspect;
 uniform float uTime;
 uniform float uIntro;
 uniform vec3 uPoke;
+uniform vec4 uPulse;           // a click's ring: centre, radius, strength
 uniform vec3 uInk;
 
 out vec3 vColor;
@@ -56,6 +61,17 @@ vec3 face(vec3 p) {
   p.x *= 1.0 + uFace[0] * 0.38 * head;
   p.y += uFace[1] * 0.32 * (p.y + 0.6) * head;
   return p;
+}
+
+// Colour and relative size of a dot. With ink in the shadows the page shows between dots,
+// so dark ones stay large; without it the shape glows and its dark side thins out.
+vec4 dye(float v, float depth, float across, vec2 ramp, vec2 by, vec2 tint) {
+  vec3 c = turbo(mix(ramp.x, ramp.y, mix(mix(v, depth, by.x), across, by.y)));
+  c = mix(c, uInk, tint.x * smoothstep(0.34, 0.08, v));
+  c = mix(c, vec3(1.0), tint.y * smoothstep(0.76, 0.97, v));
+  float glow = mix(0.3, 1.14, smoothstep(0.05, 0.85, v));
+  float print = mix(0.74, 1.14, smoothstep(0.1, 0.9, v));
+  return vec4(c, mix(glow, print, tint.x));
 }
 
 void main() {
@@ -99,21 +115,16 @@ void main() {
   vec2 range = mix(uDepth.xy, uDepth.zw, e);
   float depth = clamp((p.z - range.x) / (range.y - range.x), 0.0, 1.0);
 
-  // Chalk and ink: the page is the midtone, so only highlights and shadows get drawn.
-  float chalk = step(0.5, v);
-  float weight = chalk > 0.5 ? smoothstep(0.42, 0.9, v) : 1.0 - smoothstep(0.08, 0.56, v);
-  vec3 paper = mix(uInk, vec3(1.0), chalk);
-  float paperSize = mix(0.42, 1.12, weight);
-
-  vec3 heat = turbo(0.12 + 0.74 * depth);
-  float heatSize = mix(0.3, 1.14, smoothstep(0.05, 0.85, v));
-
-  float k = mix(uTurbo.x, uTurbo.y, e);
-  vColor = mix(paper, heat, k);
-  float size = mix(paperSize, heatSize, k) * mix(uDot.x * neck.x, uDot.y * neck.y, e) * seen;
+  vec2 across = clamp(p.x * uAcross.xz + uAcross.yw, 0.0, 1.0);
+  vec4 dyed = mix(
+    dye(v, depth, across.x, uRamp.xy, uBy.xy, uTint.xy),
+    dye(v, depth, across.y, uRamp.zw, uBy.zw, uTint.zw), e);
+  vColor = dyed.rgb;
+  float size = dyed.w * mix(uDot.x * neck.x, uDot.y * neck.y, e) * seen;
 
   if (flag > 1.5) {
-    vColor = vec3(1.0);
+    float glow = e < 0.5 ? uFlag.x : uFlag.y;
+    vColor = glow < 0.0 ? vec3(1.0) : turbo(glow);
     size *= 1.25 + 0.2 * sin(uTime * 3.0);
   }
   vColor = mix(vColor, vec3(1.0), slice * 0.9);
@@ -128,6 +139,14 @@ void main() {
   vec2 away = (clip.xy / clip.w - uPoke.xy) * vec2(uAspect, 1.0);
   float push = exp(-dot(away, away) / 0.022) * uPoke.z;
   clip.xy += normalize(away + 1e-5) / vec2(uAspect, 1.0) * push * (0.08 + 0.1 * h.z) * clip.w;
+
+  // A click's ring lifts the dots it passes and runs them through the whole colormap.
+  vec2 from = (clip.xy / clip.w - uPulse.xy) * vec2(uAspect, 1.0);
+  float behind = (length(from) - uPulse.z) / 0.17;
+  float ring = exp(-behind * behind) * uPulse.w;
+  clip.xy += normalize(from + 1e-5) / vec2(uAspect, 1.0) * ring * 0.07 * clip.w;
+  vColor = mix(vColor, turbo(0.5 + 0.42 * behind), min(1.0, ring * 1.6));
+  size *= 1.0 + ring * 0.8;
 
   vSize = size * uPixels * uCamera / clip.w;
   gl_PointSize = vSize;

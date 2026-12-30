@@ -1,17 +1,19 @@
-/* Colour comes from the turbo colormap (lib/turbo.js). JS moves --field along it as you
-   scroll; ink and chalk sit on top. Everything else is type. */
+/* Colour comes from the turbo colormap (lib/turbo.js), cast section by section in
+   lib/looks.js: --title and --accent sit at the far end of the scale from the page. */
 
 :root {
   --ink: #1c0b24;
   --chalk: #fff;
-  --field: rgb(59 45 115);
+  --field: rgb(74 65 178);
+  --title: var(--chalk);
+  --accent: var(--chalk);
+  --on-accent: var(--ink);
   --fg: var(--chalk);
   --bg: var(--ink);
   --gutter: clamp(18px, 2.8vw, 44px);
   --bar: 34px;
   --page: calc(100vw - 2 * var(--gutter));
 }
-html[data-fg="dark"],
 [data-fg="dark"] {
   --fg: var(--ink);
   --bg: var(--chalk);
@@ -93,7 +95,9 @@ h3 {
   letter-spacing: -0.012em;
   text-wrap: pretty;
 }
-.sr-only {
+.sr-only,
+.work-title,
+.label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -125,8 +129,8 @@ h3 {
   align-items: center;
   min-height: 46px;
   padding: 0 20px;
-  background: var(--fg);
-  color: var(--bg);
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -140,8 +144,27 @@ h3 {
   transform: translateY(2px);
 }
 
+/* These divide the page on phones only; see "Small screens" below. */
+.tab,
+.window,
+.contents {
+  display: none;
+}
+.sheet {
+  display: contents;
+}
+
 /* ---- Fixed layer ---- */
-/* Big titles sit at 1, the cloud passes in front at 2, and text to read is at 3. */
+/* The contour field is behind everything. Big titles sit at 1, the cloud passes in front
+   at 2, and text to read is at 3. */
+.field {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .cloud {
   position: fixed;
   inset: 0;
@@ -171,7 +194,7 @@ main {
   translate: 0 -100%;
   visibility: hidden;
 }
-html[data-fg="dark"] .header {
+:is(.header, .bar-marker)[data-tone="ink"] {
   --fg: var(--ink);
 }
 .header a {
@@ -206,6 +229,8 @@ html[data-fg="dark"] .header {
   left: var(--at);
   transform: translateX(-50%);
   white-space: nowrap;
+  /* A label can be wider than its own stretch of the bar. */
+  pointer-events: none;
 }
 .bar-stop:nth-last-child(2) span {
   left: auto;
@@ -235,10 +260,6 @@ html[data-fg="dark"] .header {
   pointer-events: none;
   will-change: transform, width, height;
 }
-html[data-fg="dark"] .detector {
-  --box: var(--ink);
-  --tag: var(--chalk);
-}
 .detector span {
   position: absolute;
   bottom: 100%;
@@ -258,6 +279,18 @@ html[data-fg="dark"] .detector {
 .detector[data-below] span {
   bottom: auto;
   top: 100%;
+}
+
+/* Letters.js paints heat behind the text and lets it show through the letterforms. */
+.letters {
+  display: inline-block;
+  /* Room for ascenders and tails, which the tight line height leaves outside the box. */
+  padding-block: 0.22em;
+  margin-block: -0.22em;
+  background-clip: text;
+}
+.letters[data-warm] {
+  color: transparent;
 }
 
 /* ---- First screen ---- */
@@ -289,8 +322,9 @@ html[data-fg="dark"] .detector {
     font-variation-settings: "wdth" 50;
   }
 }
-.hero-name span {
+.hero-name .line {
   display: block;
+  white-space: nowrap;
 }
 .hero-foot {
   position: absolute;
@@ -311,7 +345,7 @@ html[data-fg="dark"] .detector {
 }
 
 .face {
-  width: 280px;
+  width: 256px;
   font-size: 16px;
 }
 .face-toggle {
@@ -393,6 +427,7 @@ input[type="range"]::-moz-range-thumb {
   max-width: 11em;
   font-size: clamp(34px, 4.5vw, 76px);
   font-variation-settings: "wdth" 78;
+  color: var(--title);
 }
 .about-text {
   display: grid;
@@ -425,6 +460,7 @@ input[type="range"]::-moz-range-thumb {
   line-height: 0.9;
   letter-spacing: -0.02em;
   white-space: nowrap;
+  color: var(--title);
 }
 .project-body {
   z-index: 3;
@@ -453,12 +489,41 @@ input[type="range"]::-moz-range-thumb {
   font-weight: 600;
 }
 .screens {
+  position: relative;
   width: min(31vw, 62svh);
 }
 .screens-thumb {
+  position: relative;
+  z-index: 3;
   display: block;
   width: 100%;
   cursor: zoom-in;
+}
+/* The other screens wait behind in the section's accent colour, and fan out on hover. */
+.screens-back {
+  position: absolute;
+  z-index: calc(3 - var(--n));
+  inset: 0;
+  background: var(--accent);
+  translate: 0 calc(var(--n) * -18px);
+  scale: calc(1 - var(--n) * 0.07);
+  transform-origin: 50% 0;
+  transition: translate 0.5s, scale 0.5s, rotate 0.5s;
+  transition-timing-function: cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+.screens-back img {
+  opacity: 0.25;
+  mix-blend-mode: luminosity;
+  transition: opacity 0.4s;
+}
+.screens:is(:hover, :focus-within) .screens-back {
+  scale: 0.9;
+  translate: calc((var(--n) - 1.6) * 24%) calc(var(--n) * -34% + 2%);
+  rotate: calc((var(--n) - 1.5) * 9deg);
+}
+.screens:is(:hover, :focus-within) .screens-back img {
+  opacity: 1;
+  mix-blend-mode: normal;
 }
 .viewer {
   margin: auto;
@@ -504,7 +569,7 @@ input[type="range"]::-moz-range-thumb {
   min-height: 165svh;
   padding: 0 var(--gutter);
 }
-.job > div {
+.job-pin {
   position: sticky;
   top: 0;
   min-height: 100svh;
@@ -519,6 +584,7 @@ input[type="range"]::-moz-range-thumb {
   font-weight: 900;
   font-variation-settings: "wdth" 62;
   line-height: 0.86;
+  color: var(--title);
 }
 .job p:not(.lead, .actions) {
   max-width: 32em;
@@ -557,12 +623,13 @@ input[type="range"]::-moz-range-thumb {
 .skill-group li {
   font: 700 clamp(23px, 2.1vw, 36px) / 1.25 var(--font-display), sans-serif;
   font-variation-settings: "wdth" 72;
+  color: var(--tone);
   cursor: default;
 }
 .skill-group li[data-on] {
-  text-decoration: underline;
-  text-decoration-thickness: 3px;
-  text-underline-offset: 0.16em;
+  background: var(--tone);
+  box-shadow: 0 0 0 0.16em var(--tone);
+  color: var(--ink);
 }
 
 /* ---- Awards ---- */
@@ -585,6 +652,7 @@ input[type="range"]::-moz-range-thumb {
 .awards strong {
   font: 800 clamp(27px, 3vw, 50px) / 1 var(--font-display), sans-serif;
   font-variation-settings: "wdth" 72;
+  color: var(--title);
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 0.14em;
@@ -655,7 +723,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* Before the script runs (or without it) each section carries its own colour. */
-html:not([data-live]) :is(.project) {
+html:not([data-live]) :is(.project, .about, .job, .skills, .awards, .contact) {
   background: var(--own);
 }
 
@@ -668,13 +736,22 @@ html:not([data-live]) :is(.project) {
     opacity: 1;
   }
 }
-/* Keep in step with TALL in lib/stage.js. */
+/* The stacked layout. Every section has the same parts, top to bottom: a tab that stays on
+   screen, its title, a window with the object behind it, and a sheet with everything to
+   read. The space under the sheet is where the stripes to the next section run.
+   Keep the query in step with TALL in lib/stage.js. */
 @media (max-width: 900px), (max-aspect-ratio: 19/20) {
   :root {
     --bar: 30px;
+    --tab: 46px;
+    --seam: clamp(88px, 14svh, 150px);
+  }
+  .header nav {
+    gap: 14px;
   }
   .hero {
-    padding-bottom: calc(var(--bar) + 26px);
+    min-height: calc(max(100svh, 600px) + var(--seam));
+    padding-bottom: calc(var(--bar) + 26px + var(--seam));
   }
   .hero-name {
     font-size: min(var(--page) / 4.05, 15svh);
@@ -706,65 +783,183 @@ html:not([data-live]) :is(.project) {
   .hero-foot:has(.face[data-open]) .hero-pitch {
     display: none;
   }
-  .about {
-    min-height: 0;
-    padding-top: 62svh;
-  }
-  .project {
+
+  :is(.about, .project, .job, .skills, .awards, .contact) {
+    --rule: color-mix(in srgb, var(--fg) 34%, transparent);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
     height: auto;
+    min-height: calc(100svh + var(--seam));
+    padding: 0 0 var(--seam);
+  }
+  .tab {
+    position: sticky;
+    z-index: 4;
+    top: 0;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    height: var(--tab);
+    padding-inline: var(--gutter);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .tab b {
+    margin-right: auto;
+    padding-right: 12px;
+    font-weight: 800;
+  }
+  .tab-item {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tab-item::after {
+    content: ",";
+  }
+  .window {
     display: block;
-    padding: 64px var(--gutter) 24svh;
+    flex: 1 0 max(38svh, 250px);
+  }
+  .sheet {
+    position: relative;
+    z-index: 3;
+    display: grid;
+    gap: 18px;
+    padding: 20px var(--gutter) 40px;
+    background: var(--sheet);
+  }
+  /* The sheet's top edge is one more contour. */
+  .sheet::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 calc(100% - 1px);
+    height: 24px;
+    background: inherit;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 24' preserveAspectRatio='none'%3E%3Cpath d='M0 15C14 3 26 1 42 9S74 24 100 6V24H0Z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+  }
+  .label {
+    all: unset;
+    display: block;
+    padding-top: 14px;
+    border-top: 2px solid var(--rule);
+    font-weight: 700;
+  }
+
+  .work-title {
+    all: unset;
+    position: relative;
+    z-index: 3;
+    display: block;
+    padding: 34px var(--gutter) 18px;
+    color: var(--ink);
+    font: 900 min(var(--page) / 5.3, 16svh) / 0.9 var(--font-display), sans-serif;
+    font-variation-settings: "wdth" 100;
+    letter-spacing: -0.02em;
+  }
+  .contents {
+    position: relative;
+    z-index: 3;
+    display: block;
+    padding-bottom: calc(var(--seam) + 40px);
+  }
+  .contents a {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2px 14px;
+    padding: 20px var(--gutter);
+    font-size: 16px;
+    text-decoration: none;
+  }
+  .contents strong {
+    font: 800 24px / 1 var(--font-display), sans-serif;
+    font-variation-settings: "wdth" 90;
+    color: var(--title);
+  }
+
+  /* The list of projects comes next, on the same page colour, so no stripes. */
+  .about {
+    min-height: 100svh;
+    padding-bottom: 28px;
+  }
+  .about-text {
+    max-width: 36em;
   }
   .project-title,
   .project-body {
     position: relative;
     height: auto;
-    padding: 0;
+  }
+  .project-title,
+  .job h3 {
+    z-index: 3;
+    padding: 26px var(--gutter) 0;
   }
   .project-body {
-    flex-direction: column;
     align-items: stretch;
-    padding-top: 46svh;
+    padding: 20px var(--gutter) 40px;
   }
   .project-text {
     width: auto;
     min-width: 0;
+    gap: 14px;
     font-size: 17px;
+  }
+  .project-text .actions {
+    padding-top: 6px;
   }
   .screens {
     width: 100%;
+    /* The screens behind stick out this far. */
+    margin-top: calc(var(--backs) * 18px);
   }
   .viewer figcaption {
     flex-direction: column;
     gap: 8px;
   }
-  .job {
-    min-height: 0;
+  .job-pin {
+    display: contents;
   }
-  .job > div {
+  .job h3 {
     position: relative;
-    max-width: none;
-    align-content: start;
-    padding-block: 56svh 26svh;
+  }
+
+  .skills h2,
+  .awards h2 {
+    padding-bottom: 0;
   }
   .skill-group {
     grid-template-columns: 1fr;
     max-width: none;
+    padding-block: 14px 18px;
+    border-top: 3px solid var(--tone);
   }
-  .skills,
-  .awards {
-    padding-top: 34svh;
-    padding-bottom: 24svh;
-    min-height: 0;
+  .awards ul {
+    gap: 0;
+    justify-items: stretch;
   }
-  .awards {
-    padding-top: 54svh;
+  .awards a {
+    padding-block: 18px;
+    border-top: 2px solid var(--rule);
   }
   .contact {
-    padding-top: 54svh;
+    min-height: 100svh;
+    padding-bottom: 0;
   }
   .contact-body {
     grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 20px var(--gutter) calc(var(--bar) + 34px);
+  }
+  .contact-links {
+    padding-top: 14px;
+    border-top: 2px solid var(--rule);
   }
 }
 @media (max-width: 520px) {
@@ -783,6 +978,9 @@ html:not([data-live]) :is(.project) {
 @media (prefers-reduced-motion: reduce) {
   .hero-name {
     animation: none;
+  }
+  .screens-back {
+    transition: none;
   }
   ::view-transition-group(*),
   ::view-transition-old(*),

@@ -23,6 +23,8 @@ export default function ColourBar() {
     const offStation = stage.onStation(setCurrent);
     const offFrame = stage.onFrame(() => {
       marker.current.style.transform = `translateX(${(at(stage.t) / 100) * stage.vw}px)`;
+      const tone = stage.lookAt(stage.vh - 45).fg;
+      if (marker.current.dataset.tone !== tone) marker.current.dataset.tone = tone;
     });
     return () => {
       offStation();

@@ -4,6 +4,7 @@ import { stage } from "@/lib/stage";
 import * as shapes from "./shapes";
 import { fragmentShader, vertexShader } from "./shader";
 import { drawLogo, drawWords } from "./ink";
+import { POSES, place } from "./poses";
 
 const LAYERS = ["head", "cap", "lotus", "lungs", "convnet", "train", "trophy", "ink"];
 const INK = LAYERS.indexOf("ink");
@@ -11,23 +12,6 @@ const CAMERA = 4.2;
 
 // The letter "a", or close to it, in the scripts Udyam Saathi reads.
 const LETTERS = ["A", "अ", "అ", "অ", "ଅ", "म"];
-
-/* How each stop holds the cloud. x is in half-screens from the centre, y and scale in
-   half-heights. [wide, tall] pairs hold the landscape and portrait values. */
-const POSES = {
-  head: { layer: "head", x: [0.35, 0.04], y: [-0.05, -0.02], scale: [0.57, 0.33], dot: 0.0165, turbo: 1, look: true, depth: [-0.1, 1.2] },
-  headAside: { layer: "head", x: [0.6, 0.2], y: [-0.28, 0.3], scale: [0.95, 0.42], dot: 0.0165, turbo: 1, yaw: -0.95, pitch: 0.05, depth: [-0.1, 1.15] },
-  headFront: { layer: "head", x: [0.12, 0], y: [-0.06, 0.12], scale: [0.6, 0.31], dot: 0.0165, look: true, yaw: 0.1 },
-  cap: { layer: "cap", x: [0.13, 0], y: [0.08, 0.14], scale: [0.55, 0.3], dot: 0.019, pitch: 0.42, spin: 0.22, yaw: 0.2 },
-  lotus: { layer: "lotus", x: [0.15, 0], y: [0.02, 0.1], scale: [0.56, 0.3], dot: 0.0185, pitch: 0.4, spin: 0.1 },
-  letters: { layer: "ink", x: [0.12, 0], y: [-0.02, 0.14], scale: [0.6, 0.34], dot: 0.02, sway: 0.5 },
-  lungs: { layer: "lungs", x: [0.13, 0], y: [-0.03, 0.14], scale: [0.66, 0.36], dot: 0.0185, sway: 0.55, scan: [0, 1, 0] },
-  convnet: { layer: "convnet", x: [0.45, 0], y: [-0.02, 0.36], scale: [0.5, 0.22], dot: 0.019, yaw: 0.62, pitch: 0.16, sway: 0.12, scan: [1, 0, 0] },
-  train: { layer: "train", x: [0.32, 0.06], y: [-0.06, 0.36], scale: [0.66, 0.36], dot: 0.019, yaw: -0.62, pitch: 0.12, drive: 2.2 },
-  logo: { layer: "ink", x: [0.62, 0.5], y: [0.0, 0.62], scale: [0.5, 0.18], dot: 0.02, sway: 0.4 },
-  trophy: { layer: "trophy", x: [0.52, 0], y: [-0.02, 0.38], scale: [0.68, 0.36], dot: 0.0195, spin: 0.3, pitch: 0.12 },
-  text: { layer: "ink", x: [0, 0], y: [0.34, 0.42], scale: [0.62, 0.3], dot: 0.02, sway: 0.16 },
-};
 
 const lerp = (a, b, k) => a + (b - a) * k;
 
@@ -47,13 +31,15 @@ export class Cloud {
     this.built = new Set();
     this.words = "Say hello";
     this.skill = null;
-    this.fit = 0.33;
+    this.tone = 0.2;
     this.inkKey = "";
     this.matrixA = new THREE.Matrix4();
     this.matrixB = new THREE.Matrix4();
+    this.headMatrix = new THREE.Matrix4();
 
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: "high-performance" });
     this.renderer.setClearColor(0, 0);
+    this.renderer.autoClear = false; // phones can show two objects at once
     this.camera = new THREE.PerspectiveCamera((Math.atan(1 / CAMERA) * 360) / Math.PI, 1, 0.1, 20);
     this.camera.position.z = CAMERA;
     this.scene = new THREE.Scene();
@@ -83,7 +69,11 @@ export class Cloud {
       uScanA: { value: new THREE.Vector4(0, 0, 0, 9) },
       uScanB: { value: new THREE.Vector4(0, 0, 0, 9) },
       uDot: { value: new THREE.Vector2() },
-      uTurbo: { value: new THREE.Vector2() },
+      uRamp: { value: new THREE.Vector4() },
+      uBy: { value: new THREE.Vector4() },
+      uAcross: { value: new THREE.Vector4() },
+      uTint: { value: new THREE.Vector4() },
+      uFlag: { value: new THREE.Vector2() },
       uDepth: { value: new THREE.Vector4() },
       uFace: { value: this.face },
       uPixels: { value: 1 },
@@ -92,6 +82,7 @@ export class Cloud {
       uTime: { value: 0 },
       uIntro: { value: this.intro },
       uPoke: { value: new THREE.Vector3() },
+      uPulse: { value: new THREE.Vector4() },
       uInk: { value: new THREE.Vector3(28 / 255, 11 / 255, 36 / 255) },
     };
     this.material = new THREE.ShaderMaterial({
@@ -187,27 +178,16 @@ export class Cloud {
     } else if (shape === "text") {
       const aspect = stage.vw / stage.vh;
       const words = this.words.trim() || "Say hello";
-      const maxWidth = (aspect * 1.8) / POSES.text.scale[Number(stage.tall)];
+      const maxWidth = (aspect * 1.8) / place(stations.length - 1).scale;
       this.setInk(`text:${words}:${aspect.toFixed(1)}`, () => drawWords(words, { aspect: maxWidth / 1.5 }), { height: 1.5, maxWidth, depth: 0.12 });
     }
   }
 
   /* ---- frame ---- */
-  pose(i, matrix, time) {
-    const { shape } = stations[i];
-    const P = POSES[shape];
-    const aspect = stage.vw / stage.vh;
-    const tall = Number(stage.tall);
+  pose(i, at, matrix, time) {
+    const { P, x: rest, y, scale } = place(i, at);
+    let x = rest;
     const t = stage.reduced ? 0 : time;
-    let x = P.x[tall] * aspect;
-    let y = P.y[tall];
-    if (tall && shape === "head") {
-      // Stand the head in the gap between the name and the text, whatever the screen.
-      const [top, bottom] = stage.gap.map((px) => 1 - (px / stage.vh) * 2);
-      this.fit = lerp(this.fit, Math.min(0.38, Math.max(0.12, (top - bottom) / 2.5)), 0.12);
-      y = top - this.fit * 1.56;
-    }
-    const scale = this.scaleOf(P);
     let yaw = (P.yaw ?? 0) + (P.spin ?? 0) * t + (P.sway ?? 0) * Math.sin(t * 0.55);
     let pitch = P.pitch ?? 0;
     if (P.look) {
@@ -215,8 +195,6 @@ export class Cloud {
       pitch += this.look.y * 0.4;
     }
     if (P.drive) x += (i - this.s) * P.drive;
-    // On phones the text runs past one screen, so the cloud scrolls away with its section.
-    if (tall) y += Math.max(0, stage.y - stage.tops[i]) / (stage.vh / 2);
     matrix.compose(
       new THREE.Vector3(x, y, 0),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, "XYZ")),
@@ -224,7 +202,8 @@ export class Cloud {
     );
     // The head's own origin sits between the eyes; shift it to the middle of the skull.
     if (P.layer === "head") matrix.multiply(new THREE.Matrix4().makeTranslation(0, 0.12, -0.12));
-    return P;
+    const gain = 0.5 / (P === POSES.text ? stage.vw / stage.vh : scale);
+    return { ...P, across: [gain, 0.5 - rest * gain], scale, ramp: P === POSES.logo ? [this.tone - 0.09, this.tone + 0.09] : P.ramp, dot: this.size(P, scale) };
   }
 
   frame(dt, time) {
@@ -235,10 +214,6 @@ export class Cloud {
 
     this.s = reduced ? Math.round(stage.s) : lerp(this.s, stage.s, ease(9));
     if (Math.abs(this.s - stage.s) < 0.0005) this.s = stage.s;
-    const a = Math.min(stations.length - 1, Math.max(0, Math.floor(this.s)));
-    const b = Math.min(stations.length - 1, a + 1);
-    const mix = this.s - a;
-
     if (this.intro < 1) this.intro = Math.min(1, this.intro + dt / 1.7);
     const active = pointer.moved && !reduced;
     this.look.x = lerp(this.look.x, active ? (pointer.x / vw) * 2 - 1 - 0.4 : 0, ease(4));
@@ -252,12 +227,40 @@ export class Cloud {
     this.poke.z = lerp(this.poke.z, speed, ease(speed > this.poke.z ? 12 : 2.4));
     for (let i = 0; i < 5; i++) this.face[i] = lerp(this.face[i], this.faceTarget[i], reduced ? 1 : ease(9));
 
+    this.tone = lerp(this.tone, this.skill?.tone ?? this.tone, ease(6));
+    if (stage.tall) stage.fit = lerp(stage.fit, Math.min(0.38, Math.max(0.12, (stage.slots[0].height / vh) * 0.8)), ease(8));
+
     const u = this.uniforms;
-    const A = this.pose(a, this.matrixA, time);
-    const B = this.pose(b, this.matrixB, time);
+    u.uTime.value = reduced ? 0 : time;
+    u.uIntro.value = this.intro;
+    u.uPoke.value.set(this.poke.x, this.poke.y, this.poke.z);
+    u.uPulse.value.set(stage.pulse.x, stage.pulse.y, stage.pulse.radius, stage.pulse.strength);
+    this.flowInk(dt);
+
+    const last = stations.length - 1;
+    this.renderer.clear();
+    if (!stage.tall) {
+      const a = Math.min(last, Math.max(0, Math.floor(this.s)));
+      this.draw(a, Math.min(last, a + 1), this.s - a, time);
+      return;
+    }
+    // On phones every window in view gets its own object, still turning out of the one before.
+    stage.slots.forEach(({ top, height }, i) => {
+      if (top - stage.y > vh || top + height - stage.y < 0) return;
+      const mix = i && !reduced ? Math.min(1, Math.max(0, this.s - i + 1)) : 1;
+      if (mix < 1) this.draw(i - 1, i, mix, time, i);
+      else this.draw(i, i, 0, time, i);
+    });
+  }
+
+  /** Draw the shape between stations a and b; on phones, in the window of station `at`. */
+  draw(a, b, mix, time, at) {
+    const u = this.uniforms;
+    const A = this.pose(a, at ?? a, this.matrixA, time);
+    const B = this.pose(b, at ?? b, this.matrixB, time);
+    if (a === 0 && !at) this.headMatrix.copy(this.matrixA);
     if (A.layer === "ink") this.updateInk(stations[a].shape, time);
     else if (B.layer === "ink" && mix > 0) this.updateInk(stations[b].shape, time);
-    this.flowInk(dt);
 
     const layerA = LAYERS.indexOf(A.layer);
     const layerB = mix > 0 ? LAYERS.indexOf(B.layer) : layerA;
@@ -266,35 +269,29 @@ export class Cloud {
     u.uLayerA.value = layerA;
     u.uLayerB.value = layerB;
     u.uMix.value = mix;
-    u.uDot.value.set(this.size(A), this.size(B));
-    u.uTurbo.value.set(A.turbo ?? 0, B.turbo ?? 0);
+    u.uDot.value.set(A.dot, B.dot);
+    u.uRamp.value.set(...A.ramp, ...B.ramp);
+    u.uBy.value.set(...A.by, ...B.by);
+    u.uAcross.value.set(...A.across, ...B.across);
+    u.uTint.value.set(...A.tint, ...B.tint);
+    u.uFlag.value.set(A.flag ?? -1, B.flag ?? -1);
     u.uDepth.value.set(...this.depth(A), ...this.depth(B));
-    const sweep = reduced ? 9 : ((time * 0.42) % 1.5) * 2.9 - 1.9;
+    const sweep = stage.reduced ? 9 : ((time * 0.42) % 1.5) * 2.9 - 1.9;
     u.uScanA.value.set(...(A.scan ?? [0, 0, 0]), A.scan ? sweep * (A.scan[1] ? -0.62 : 1) : 9);
     u.uScanB.value.set(...(B.scan ?? [0, 0, 0]), B.scan ? sweep * (B.scan[1] ? -0.62 : 1) : 9);
-    u.uTime.value = reduced ? 0 : time;
-    u.uIntro.value = this.intro;
-    u.uPoke.value.set(this.poke.x, this.poke.y, this.poke.z);
 
     this.renderer.render(this.scene, this.camera);
     this.uploaded = true;
   }
 
-  // The scale a pose is actually drawn at; the first screen's head is fitted on phones.
-  scaleOf(P) {
-    if (!stage.tall) return P.scale[0] * Math.min(1, stage.vw / stage.vh / 1.5);
-    return P === POSES.head ? this.fit : P.scale[1];
-  }
-
   // How far back and forward depth colour runs, following the size of the shape.
-  depth(P) {
-    const [far, near] = P.depth ?? [-0.6, 1.2];
-    return [far * this.scaleOf(P), near * this.scaleOf(P)];
+  depth({ depth: [far, near] = [-0.6, 1.2], scale }) {
+    return [far * scale, near * scale];
   }
 
   // Dots scale with the shape so spacing looks the same, down to a size that stays visible.
-  size(P) {
-    return P.dot * Math.max(0.24, this.scaleOf(P)) * this.dot * (P === POSES.text ? 1.15 : 1);
+  size(P, scale) {
+    return P.dot * Math.max(0.24, scale) * this.dot * (P === POSES.text ? 1.15 : 1);
   }
 
   resize(vw, vh) {
@@ -318,7 +315,7 @@ export class Cloud {
     const wide = 0.9 * (1 + this.face[0] * 0.38);
     const top = 1.39 + this.face[1] * 0.64;
     for (let i = 0; i < 8; i++) {
-      v.set(i & 1 ? wide : -wide, i & 2 ? top : -0.84, i & 4 ? 0.7 : -0.5).applyMatrix4(this.matrixA).project(this.camera);
+      v.set(i & 1 ? wide : -wide, i & 2 ? top : -0.84, i & 4 ? 0.7 : -0.5).applyMatrix4(this.headMatrix).project(this.camera);
       x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
     }
     return {

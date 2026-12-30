@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { stage } from "@/lib/stage";
+import Letters from "./Letters";
 
 /* A title that pulls out to the full width of the screen as its section arrives. */
 export default function Stretch({ as: Tag = "h2", station, em, children, ...rest }) {
@@ -17,7 +18,7 @@ export default function Stretch({ as: Tag = "h2", station, em, children, ...rest
   }, [station]);
   return (
     <Tag ref={ref} className="stretch" style={{ "--em": em }} {...rest}>
-      {children}
+      <Letters text={children} station={station} />
     </Tag>
   );
 }

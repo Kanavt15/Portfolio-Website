@@ -2,9 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { skillGroups, stations } from "@/lib/data";
+import { css, skillTone, wear } from "@/lib/looks";
 import { stage } from "@/lib/stage";
+import { Tab, Window } from "./Section";
 
-const all = skillGroups.flatMap((g) => g.items);
+const groups = skillGroups.map((g, i) => ({ ...g, tone: skillTone(i), items: g.items.map((item) => ({ ...item, tone: skillTone(i) })) }));
+const all = groups.flatMap((g) => g.items);
 const STATION = stations.findIndex((s) => s.id === "skills");
 
 export default function Skills() {
@@ -30,29 +33,33 @@ export default function Skills() {
   }, []);
 
   return (
-    <section id="skills" className="skills" data-fg="light" aria-labelledby="skills-title">
-      <h2 id="skills-title">What I work with</h2>
-      <div onPointerLeave={() => (held.current = false)}>
-        {skillGroups.map((group) => (
-          <div className="skill-group" key={group.name}>
-            <h3>{group.name}</h3>
-            <ul>
-              {group.items.map((item) => (
-                <li
-                  key={item.name}
-                  data-detect={group.name.toLowerCase()}
-                  data-on={current === item || undefined}
-                  onPointerEnter={() => {
-                    held.current = true;
-                    setCurrent(item);
-                  }}
-                >
-                  {item.name}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+    <section id="skills" className="skills" {...wear("skills")} aria-labelledby="skills-title">
+      <Tab name="Skills" />
+      <Window />
+      <div className="sheet">
+        <h2 id="skills-title">What I work with</h2>
+        <div onPointerLeave={() => (held.current = false)}>
+          {groups.map((group) => (
+            <div className="skill-group" key={group.name} style={{ "--tone": css(group.tone) }}>
+              <h3>{group.name}</h3>
+              <ul>
+                {group.items.map((item) => (
+                  <li
+                    key={item.name}
+                    data-detect={group.name.toLowerCase()}
+                    data-on={current === item || undefined}
+                    onPointerEnter={() => {
+                      held.current = true;
+                      setCurrent(item);
+                    }}
+                  >
+                    {item.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

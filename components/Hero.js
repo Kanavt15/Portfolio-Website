@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { profile } from "@/lib/data";
+import { wear } from "@/lib/looks";
 import { stage } from "@/lib/stage";
+import Letters from "./Letters";
 
 const CONTROLS = ["Width", "Length", "Jaw", "Nose", "Eyes"];
 const NEUTRAL = [0, 0, 0, 0, 0];
 
 export default function Hero() {
-  const title = useRef(null);
   const [face, setFace] = useState(NEUTRAL);
   const [open, setOpen] = useState(false);
 
@@ -30,9 +31,14 @@ export default function Hero() {
   const changed = face.some((v) => v !== 0);
 
   return (
-    <section id="home" className="hero" data-fg="light">
-      <h1 ref={title} className="hero-name" style={{ "--stretch": face[0], "--tall": face[1] }}>
-        <span>{profile.first}</span> <span>{profile.last}</span>
+    <section id="home" className="hero" {...wear("home")}>
+      <h1 className="hero-name" style={{ "--stretch": face[0], "--tall": face[1] }}>
+        <span className="line">
+          <Letters text={profile.first} station={0} />
+        </span>{" "}
+        <span className="line">
+          <Letters text={profile.last} station={0} />
+        </span>
       </h1>
 
       <div className="hero-foot">
@@ -54,7 +60,7 @@ export default function Hero() {
           </button>
           <fieldset>
             <legend>
-              Go on, reshape it. It’s the head from <a href="#reface">ReFace</a>, my 3D face-building app.
+              Go on, reshape it. It’s from <a href="#reface">ReFace</a>, my 3D face-building app.
             </legend>
             {CONTROLS.map((name, i) => (
               <label key={name}>

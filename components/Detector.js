@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { css, textOn } from "@/lib/looks";
 import { stage } from "@/lib/stage";
 
 const INTERACTIVE = "[data-detect], a[href], button, input, summary";
@@ -26,6 +27,7 @@ export default function Detector() {
     if (!matchMedia("(pointer: fine)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const now = { left: -60, top: -60, width: 24, height: 24, on: 0 };
     let label = "";
+    let look = null;
     const start = performance.now();
 
     const off = stage.onFrame((dt) => {
@@ -59,6 +61,13 @@ export default function Detector() {
       el.style.transform = `translate(${now.left}px, ${now.top}px)`;
       el.style.width = `${now.width}px`;
       el.style.height = `${now.height}px`;
+      // Drawn in the accent colour of whichever section it is over.
+      const here = stage.lookAt(now.top + now.height / 2);
+      if (here !== look) {
+        look = here;
+        el.style.setProperty("--box", css(here.accent));
+        el.style.setProperty("--tag", css(textOn(here.accent)));
+      }
       if (text !== label) {
         label = text;
         if (text) tag.current.textContent = text;

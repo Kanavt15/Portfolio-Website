@@ -37,7 +37,17 @@ export default function Screens({ name, screens }) {
   }
 
   return (
-    <div className="screens">
+    <>
+    <h4 className="label">{screens.length} screens, tap to open</h4>
+    <div className="screens" style={{ "--backs": screens.length - 1 }}>
+      {screens.slice(1).map((_, i) => {
+        const { src } = screens[(index + i + 1) % screens.length];
+        return (
+          <span key={i} className="screens-back" style={{ "--n": i + 1 }} aria-hidden="true">
+            <Image src={src} alt="" width={1600} height={1000} sizes="(max-width: 900px) 92vw, 34vw" />
+          </span>
+        );
+      })}
       <button ref={thumb} className="screens-thumb" onClick={show} data-detect={`${screens.length} screens`} aria-label={`See ${name} screens`}>
         <Image src={screens[index].src} alt="" width={1600} height={1000} sizes="(max-width: 900px) 92vw, 34vw" />
       </button>
@@ -71,5 +81,6 @@ export default function Screens({ name, screens }) {
         )}
       </dialog>
     </div>
+    </>
   );
 }

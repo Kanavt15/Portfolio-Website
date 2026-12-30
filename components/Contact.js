@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { profile } from "@/lib/data";
+import { wear } from "@/lib/looks";
 import { stage } from "@/lib/stage";
+import { Tab, Window } from "./Section";
 
 export default function Contact() {
   const [text, setText] = useState("");
@@ -31,8 +33,10 @@ export default function Contact() {
   }
 
   return (
-    <section id="contact" className="contact" data-fg="light" aria-labelledby="contact-title">
-      <div className="contact-body">
+    <section id="contact" className="contact" {...wear("contact")} aria-labelledby="contact-title">
+      <Tab name="Contact" />
+      <Window />
+      <div className="contact-body sheet">
         <div>
           <h2 id="contact-title">Write to me</h2>
           <p>I’m open to internships and full-time roles, and I graduate in 2027. Type a message and watch it take shape, then send it.</p>

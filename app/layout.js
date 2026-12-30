@@ -24,11 +24,11 @@ export const metadata = {
   openGraph: { title, description, type: "website" },
 };
 
-export const viewport = { themeColor: "#3b2d73" };
+export const viewport = { themeColor: "#463699" };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" data-fg="light" className={`${display.variable} ${text.variable}`}>
+    <html lang="en" className={`${display.variable} ${text.variable}`}>
       <body>{children}</body>
     </html>
   );
